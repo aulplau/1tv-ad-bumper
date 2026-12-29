@@ -1,0 +1,429 @@
+html
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Channel One ad bumper template maker</title>
+<style>
+@font-face {
+  font-family: 'Inter';
+  src: url('inter-font.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',sans-serif;font-weight:400}
+body{background:#0d0d0d;color:#fff;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:20px}
+.controls{background:#1a1a1a;padding:18px;border-radius:12px;width:100%;max-width:700px;margin-bottom:18px;display:grid;gap:14px;border:1px solid #2e2e2e}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.header-bar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2e2e2e;padding-bottom:10px}
+.app-title{font-size:14px;color:#ddd}
+.lang-select{background:#262626;border:1px solid #3d3d3d;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;outline:none;cursor:pointer}
+label{font-size:13px;color:#aaa;display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
+input[type="file"],input[type="text"],select{background:#262626;border:1px solid #3d3d3d;color:#fff;padding:8px 10px;border-radius:6px;font-size:14px;outline:none}
+input[type="range"]{width:100%;accent-color:#3b82f6;cursor:pointer}
+.local-box{background:#241c15;padding:12px;border-radius:8px;border:1px solid #573b22;display:none;flex-direction:column;gap:10px}
+.local-title{font-size:12px;color:#f59e0b}
+.trim-box{background:#222;padding:12px;border-radius:8px;border:1px solid #333;display:none;flex-direction:column;gap:8px}
+.trim-header{display:flex;justify-content:space-between;font-size:13px;color:#ddd}
+.char-counter{font-size:11px;color:#777;text-align:right}
+.error-msg{color:#ef4444;font-size:13px;display:none}
+.canvas-wrapper{position:relative;width:100%;max-width:700px;background:#000;border-radius:12px;overflow:hidden;display:flex;justify-content:center;align-items:center;aspect-ratio:16/9;border:1px solid #2e2e2e;cursor:pointer}
+canvas{width:100%;height:100%;display:block}
+.btn{background:#3b82f6;color:#fff;border:none;padding:10px 14px;border-radius:6px;font-weight:400;cursor:pointer;font-size:14px}
+.btn:disabled{background:#444;cursor:not-allowed}
+.btn-green{background:#10b981}
+.btn-dark{background:#262626;border:1px solid #3d3d3d}
+.status{font-size:13px;color:#10b981;text-align:center;display:none}
+</style>
+</head>
+<body>
+<div class="controls">
+  <div class="header-bar">
+    <span class="app-title">Channel One ad bumper template maker</span>
+    <select id="langSelect" class="lang-select" aria-label="Language">
+      <option value="pl">Polski</option>
+      <option value="en">English</option>
+      <option value="ru">Русский</option>
+    </select>
+  </div>
+
+  <div class="local-box" id="localBox">
+    <div class="local-title" data-i18n="localTitle">Tryb testowy z dysku (file://) – wskaż pliki z folderu:</div>
+    <div class="row">
+      <label><span data-i18n="logoLabel">Logo (proportions.webp)</span><input type="file" id="logoFileInput" accept="image/*"></label>
+      <label><span data-i18n="musicLabel">Muzyka (c1r_ad_music.mp3)</span><input type="file" id="audioFileInput" accept="audio/*"></label>
+      <label><span data-i18n="fontLabel">Czcionka (inter-font.ttf)</span><input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2"></label>
+    </div>
+  </div>
+  <div class="row"><label><span data-i18n="selectVideo">Wybierz wideo (max 1 GB)</span><input type="file" id="videoInput" accept="video/*"></label></div>
+  <div class="error-msg" id="errorMsg" data-i18n="fileTooLarge">Plik przekracza limit 1 GB.</div>
+  <div class="trim-box" id="trimBox">
+    <div class="trim-header"><span data-i18n="selectMoment">Wybierz moment 4 sekund z filmu:</span><span id="trimLabel">0.0s – 4.0s</span></div>
+    <input type="range" id="trimSlider" min="0" max="0" step="0.1" value="0">
+    <div class="trim-header" id="cropHeader" style="margin-top:6px;display:none"><span data-i18n="cropLabel">Kadrowanie do 16:9 (pozycja obrazu):</span><span id="cropLabel">50%</span></div>
+    <input type="range" id="cropSlider" min="0" max="100" step="1" value="50" style="display:none">
+  </div>
+  <div class="row">
+    <label style="flex:2"><span data-i18n="textLimit">Tekst (max 50 znaków ze spacjami)</span><input type="text" id="textInput" maxlength="50" value="default text"><span class="char-counter"><span id="charCount">12</span> / 50</span></label>
+    <label style="max-width:115px"><span data-i18n="fpsLabel">Klatkaż (FPS)</span>
+      <select id="fpsSelect">
+        <option value="25" selected>25 FPS</option>
+        <option value="50">50 FPS</option>
+      </select>
+      <span class="char-counter">&nbsp;</span>
+    </label>
+    <div style="display:flex;gap:8px;align-self:center">
+      <button class="btn btn-dark" id="playBtn" disabled data-i18n="playBtn">Odtwórz</button>
+      <button class="btn btn-green" id="exportBtn" disabled data-i18n="exportBtn">Pobierz MP4</button>
+    </div>
+  </div>
+  <div class="status" id="statusMsg">Renderowanie 1tv_ad.mp4...</div>
+</div>
+<div class="canvas-wrapper" id="canvasBox"><canvas id="canvas"></canvas></div>
+<video id="srcVideo" playsinline style="display:none"></video>
+<audio id="bgAudio" preload="auto"></audio>
+<script type="module">
+const translations = {
+  pl: {
+    localTitle: "Tryb testowy z dysku (file://) – wskaż pliki z folderu:",
+    logoLabel: "Logo (proportions.webp)",
+    musicLabel: "Muzyka (c1r_ad_music.mp3)",
+    fontLabel: "Czcionka (inter-font.ttf)",
+    selectVideo: "Wybierz wideo (max 1 GB)",
+    fileTooLarge: "Plik przekracza limit 1 GB.",
+    selectMoment: "Wybierz moment 4 sekund z filmu:",
+    cropLabel: "Kadrowanie do 16:9 (pozycja obrazu):",
+    textLimit: "Tekst (max 50 znaków ze spacjami)",
+    fpsLabel: "Klatkaż (FPS)",
+    playBtn: "Odtwórz",
+    pauseBtn: "Pauza",
+    exportBtn: "Pobierz MP4",
+    decodingStatus: "Dekodowanie klatek ({fps} FPS)...",
+    renderingStatus: "Renderowanie 1tv_ad.mp4 ({fps} FPS): {pct}%",
+    noVideoTrack: "Brak ścieżki wideo w pliku.",
+    exportError: "Błąd eksportu MP4: "
+  },
+  en: {
+    localTitle: "Local disk test mode (file://) – select files from folder:",
+    logoLabel: "Logo (proportions.webp)",
+    musicLabel: "Music (c1r_ad_music.mp3)",
+    fontLabel: "Font (inter-font.ttf)",
+    selectVideo: "Select video (max 1 GB)",
+    fileTooLarge: "File exceeds the 1 GB limit.",
+    selectMoment: "Select a 4-second moment from the video:",
+    cropLabel: "Crop to 16:9 (image position):",
+    textLimit: "Text (max 50 characters with spaces)",
+    fpsLabel: "Frame rate (FPS)",
+    playBtn: "Play",
+    pauseBtn: "Pause",
+    exportBtn: "Download MP4",
+    decodingStatus: "Decoding frames ({fps} FPS)...",
+    renderingStatus: "Rendering 1tv_ad.mp4 ({fps} FPS): {pct}%",
+    noVideoTrack: "No video track found in the file.",
+    exportError: "MP4 export error: "
+  },
+  ru: {
+    localTitle: "Тестовый режим с диска (file://) – укажите файлы из папки:",
+    logoLabel: "Логотип (proportions.webp)",
+    musicLabel: "Музыка (c1r_ad_music.mp3)",
+    fontLabel: "Шрифт (inter-font.ttf)",
+    selectVideo: "Выберите видео (макс. 1 ГБ)",
+    fileTooLarge: "Файл превышает лимит в 1 ГБ.",
+    selectMoment: "Выберите 4-секундный момент из видео:",
+    cropLabel: "Кадрирование в 16:9 (позиция изображения):",
+    textLimit: "Текст (макс. 50 символов с пробелами)",
+    fpsLabel: "Частота кадров (FPS)",
+    playBtn: "Воспроизвести",
+    pauseBtn: "Пауза",
+    exportBtn: "Скачать MP4",
+    decodingStatus: "Декодирование кадров ({fps} FPS)...",
+    renderingStatus: "Рендеринг 1tv_ad.mp4 ({fps} FPS): {pct}%",
+    noVideoTrack: "В файле отсутствует видеодорожка.",
+    exportError: "Ошибка экспорта MP4: "
+  }
+};
+
+let currentLang = localStorage.getItem('c1_lang') || 'pl';
+const langSelect = document.getElementById('langSelect');
+
+function t(key) {
+  return (translations[currentLang] && translations[currentLang][key]) || translations.pl[key] || key;
+}
+
+function applyLanguage(lang) {
+  currentLang = translations[lang] ? lang : 'pl';
+  localStorage.setItem('c1_lang', currentLang);
+  document.documentElement.lang = currentLang;
+  langSelect.value = currentLang;
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (key === 'playBtn' && typeof srcVideo !== 'undefined' && !srcVideo.paused && srcVideo.src) {
+      el.textContent = t('pauseBtn');
+    } else {
+      el.textContent = t(key);
+    }
+  });
+}
+
+langSelect.onchange = e => applyLanguage(e.target.value);
+
+const mbUrl = ['https://cdn', 'jsdelivr', 'net/npm/mediabunny@1.66.8/+esm'].join('.');
+const Mediabunny = await import(mbUrl);
+
+const localBox = document.getElementById('localBox');
+const logoFileInput = document.getElementById('logoFileInput');
+const audioFileInput = document.getElementById('audioFileInput');
+const fontFileInput = document.getElementById('fontFileInput');
+const videoInput = document.getElementById('videoInput');
+const srcVideo = document.getElementById('srcVideo');
+const bgAudio = document.getElementById('bgAudio');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const canvasBox = document.getElementById('canvasBox');
+const trimBox = document.getElementById('trimBox');
+const trimSlider = document.getElementById('trimSlider');
+const trimLabel = document.getElementById('trimLabel');
+const cropHeader = document.getElementById('cropHeader');
+const cropSlider = document.getElementById('cropSlider');
+const cropLabel = document.getElementById('cropLabel');
+const textInput = document.getElementById('textInput');
+const charCount = document.getElementById('charCount');
+const fpsSelect = document.getElementById('fpsSelect');
+const playBtn = document.getElementById('playBtn');
+const exportBtn = document.getElementById('exportBtn');
+const errorMsg = document.getElementById('errorMsg');
+const statusMsg = document.getElementById('statusMsg');
+
+applyLanguage(currentLang);
+
+const CLIP_LEN = 4.0, TARGET_RATIO = 16 / 9;
+const isLocalFile = window.location.protocol === 'file:';
+let trimStart = 0, trimEnd = 4.0, cropPercent = 50, blobUrl = null, isRecording = false, audioBuffer = null, currentVideoFile = null;
+
+const logoImg = new Image();
+document.fonts.load('400 41px "Inter"').then(() => drawFrame());
+
+function decodeAudioArrayBuffer(buf) {
+  const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return tmpCtx.decodeAudioData(buf).then(decoded => { audioBuffer = decoded; }).catch(() => {});
+}
+
+if (isLocalFile) {
+  localBox.style.display = 'flex';
+} else {
+  logoImg.src = 'proportions.webp';
+  bgAudio.src = 'c1r_ad_music.mp3';
+  fetch('c1r_ad_music.mp3').then(r => r.arrayBuffer()).then(decodeAudioArrayBuffer).catch(() => {});
+}
+
+logoFileInput.onchange = e => { const f = e.target.files[0]; if (f) logoImg.src = URL.createObjectURL(f); };
+audioFileInput.onchange = e => { const f = e.target.files[0]; if (!f) return; bgAudio.src = URL.createObjectURL(f); f.arrayBuffer().then(decodeAudioArrayBuffer); };
+fontFileInput.onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const buf = await f.arrayBuffer();
+  const face = new FontFace('Inter', buf, { weight: '100 900', style: 'normal' });
+  const loaded = await face.load();
+  document.fonts.add(loaded);
+  drawFrame();
+};
+
+function drawFrame(customElapsed, customSource, srcW, srcH) {
+  const source = customSource || srcVideo;
+  const vw = srcW || srcVideo.videoWidth;
+  const vh = srcH || srcVideo.videoHeight;
+  if (!vw || !vh) return;
+
+  const elapsed = customElapsed !== undefined ? customElapsed : Math.max(0, srcVideo.currentTime - trimStart);
+  const remaining = Math.max(0, (trimEnd - trimStart) - elapsed);
+
+  let videoAlpha = 1;
+  if (elapsed < 0.2) videoAlpha = Math.max(0, elapsed / 0.2);
+  else if (remaining < 0.5) videoAlpha = Math.max(0, remaining / 0.5);
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const srcRatio = vw / vh;
+  let sx = 0, sy = 0, sw = vw, sh = vh;
+  if (srcRatio > TARGET_RATIO) { sw = vh * TARGET_RATIO; sx = (vw - sw) * (cropPercent / 100); }
+  else if (srcRatio < TARGET_RATIO) { sh = vw / TARGET_RATIO; sy = (vh - sh) * (cropPercent / 100); }
+
+  ctx.save();
+  ctx.globalAlpha = videoAlpha;
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  ctx.restore();
+
+  if (logoImg.complete && logoImg.naturalWidth > 0) ctx.drawImage(logoImg, 0, 0, canvas.width, canvas.height);
+
+  const txt = textInput.value.slice(0, 50);
+  if (txt) {
+    const p = Math.min(1, elapsed / 1.5), ease = 1 - Math.pow(1 - p, 3);
+    const fontSize = Math.round(canvas.height * 0.038);
+    ctx.font = `400 ${fontSize}px "Inter", sans-serif`;
+    ctx.textBaseline = 'middle';
+
+    const targetX = canvas.width * 0.18, y = canvas.height * 0.875;
+    const w = ctx.measureText(txt).width, axisX = targetX + w, offset = (1 - ease) * w;
+
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, axisX, canvas.height); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,1)'; ctx.fillText(txt, targetX + offset, y); ctx.restore();
+
+    if (p < 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(axisX, 0, canvas.width - axisX, canvas.height); ctx.clip();
+      ctx.translate(axisX + w - offset, y); ctx.scale(-1, 1);
+      ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - p)})`; ctx.fillText(txt, 0, 0); ctx.restore();
+    }
+  }
+}
+function loop() {
+  if (!isRecording && !srcVideo.paused && (srcVideo.currentTime < trimStart || srcVideo.currentTime >= trimEnd)) {
+    srcVideo.currentTime = trimStart;
+    if (bgAudio.src) { bgAudio.currentTime = 0; bgAudio.play().catch(() => {}); }
+  }
+  if (!isRecording) drawFrame();
+  requestAnimationFrame(loop);
+}
+
+function togglePlay() {
+  if (!srcVideo.src || isRecording) return;
+  if (srcVideo.paused) {
+    if (srcVideo.currentTime < trimStart || srcVideo.currentTime >= trimEnd) srcVideo.currentTime = trimStart;
+    if (bgAudio.src) { bgAudio.currentTime = Math.max(0, srcVideo.currentTime - trimStart); bgAudio.play().catch(() => {}); }
+    srcVideo.play(); playBtn.textContent = t('pauseBtn');
+  } else {
+    srcVideo.pause(); bgAudio.pause(); playBtn.textContent = t('playBtn');
+  }
+}
+
+playBtn.onclick = togglePlay;
+canvasBox.onclick = togglePlay;
+
+videoInput.onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 1073741824) { errorMsg.style.display = 'block'; return; }
+  errorMsg.style.display = 'none';
+  currentVideoFile = f;
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = URL.createObjectURL(f); srcVideo.src = blobUrl; srcVideo.muted = true;
+
+  srcVideo.onloadedmetadata = () => {
+    canvas.width = 1920; canvas.height = 1080;
+    const srcRatio = srcVideo.videoWidth / srcVideo.videoHeight;
+    const needCrop = Math.abs(srcRatio - TARGET_RATIO) > 0.02;
+    cropHeader.style.display = needCrop ? 'flex' : 'none'; cropSlider.style.display = needCrop ? 'block' : 'none';
+    cropPercent = 50; cropSlider.value = 50; cropLabel.textContent = '50%';
+
+    const dur = srcVideo.duration; trimStart = 0; trimEnd = Math.min(dur, CLIP_LEN);
+    trimSlider.max = Math.max(0, dur - CLIP_LEN).toFixed(1); trimSlider.value = 0;
+    trimLabel.textContent = `${trimStart.toFixed(1)}s – ${trimEnd.toFixed(1)}s`; trimBox.style.display = 'flex';
+
+    playBtn.disabled = false; exportBtn.disabled = false; playBtn.textContent = t('playBtn');
+    srcVideo.pause(); bgAudio.pause(); srcVideo.currentTime = 0; bgAudio.currentTime = 0;
+    requestAnimationFrame(loop);
+  };
+};
+
+trimSlider.oninput = () => {
+  trimStart = parseFloat(trimSlider.value); trimEnd = Math.min(srcVideo.duration, trimStart + CLIP_LEN);
+  trimLabel.textContent = `${trimStart.toFixed(1)}s – ${trimEnd.toFixed(1)}s`;
+  srcVideo.currentTime = trimStart; bgAudio.currentTime = 0;
+};
+cropSlider.oninput = () => { cropPercent = parseInt(cropSlider.value, 10); cropLabel.textContent = `${cropPercent}%`; };
+textInput.oninput = () => { charCount.textContent = textInput.value.slice(0, 50).length; };
+
+exportBtn.onclick = async () => {
+  if (!currentVideoFile || isRecording) return;
+
+  isRecording = true; exportBtn.disabled = true; playBtn.disabled = true;
+  const fps = parseInt(fpsSelect.value, 10) || 25;
+  const bitrate = fps === 50 ? 16000000 : 12000000;
+
+  statusMsg.style.display = 'block';
+  statusMsg.textContent = t('decodingStatus').replace('{fps}', fps);
+
+  let input = null;
+  try {
+    await document.fonts.ready;
+    srcVideo.pause(); bgAudio.pause();
+
+    const { Input, BlobSource, ALL_FORMATS, VideoSampleSink, Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource } = Mediabunny;
+
+    input = new Input({ source: new BlobSource(currentVideoFile), formats: ALL_FORMATS });
+    const vTrack = await input.getPrimaryVideoTrack();
+    if (!vTrack) throw new Error(t('noVideoTrack'));
+    const sink = new VideoSampleSink(vTrack);
+
+    const duration = trimEnd - trimStart, totalFrames = Math.ceil(duration * fps);
+    const timestamps = Array.from({ length: totalFrames }, (_, i) => trimStart + (i / fps));
+
+    const output = new Output({
+      format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+      target: new BufferTarget()
+    });
+
+    const videoSource = new CanvasSource(canvas, { codec: 'avc', bitrate });
+    output.addVideoTrack(videoSource, { frameRate: fps });
+
+    let audioSource = null;
+    if (audioBuffer) {
+      audioSource = new AudioBufferSource({ codec: 'aac', bitrate: 192000 });
+      output.addAudioTrack(audioSource);
+    }
+
+    await output.start();
+
+    if (audioSource && audioBuffer) {
+      const sampleRate = audioBuffer.sampleRate;
+      const maxFrames = Math.min(audioBuffer.length, Math.floor(duration * sampleRate));
+      const trimmedBuf = new AudioBuffer({
+        numberOfChannels: audioBuffer.numberOfChannels,
+        length: maxFrames,
+        sampleRate
+      });
+      for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+        trimmedBuf.copyToChannel(audioBuffer.getChannelData(ch).subarray(0, maxFrames), ch);
+      }
+      await audioSource.add(trimmedBuf);
+      audioSource.close();
+    }
+
+    let i = 0;
+    for await (const sample of sink.samplesAtTimestamps(timestamps)) {
+      const tPos = i / fps;
+      if (sample) {
+        const imgSource = sample.toCanvasImageSource();
+        drawFrame(tPos, imgSource, sample.displayWidth, sample.displayHeight);
+        sample.close();
+      } else {
+        drawFrame(tPos);
+      }
+      await videoSource.add(tPos, 1 / fps);
+      i++;
+      const pct = Math.round((i / totalFrames) * 100);
+      statusMsg.textContent = t('renderingStatus').replace('{fps}', fps).replace('{pct}', pct);
+    }
+
+    videoSource.close();
+    await output.finalize();
+
+    const a = document.createElement('a'); a.style.display = 'none';
+    a.href = URL.createObjectURL(new Blob([output.target.buffer], { type: 'video/mp4' }));
+    a.download = '1tv_ad.mp4';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 1000);
+  } catch (err) {
+    alert(t('exportError') + err.message);
+  } finally {
+    if (input) input.dispose();
+    isRecording = false; exportBtn.disabled = false; playBtn.disabled = false; statusMsg.style.display = 'none';
+    playBtn.textContent = t('playBtn'); srcVideo.currentTime = trimStart; bgAudio.currentTime = 0;
+  }
+};
+</script>
+</body>
+</html>
